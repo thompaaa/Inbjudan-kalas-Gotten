@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>Gottfrids 5-årskalas! 🦕</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root { font-size: clamp(15px, 2.2vw, 20px); }
+
+    body {
+      background: #050d00;
+      color: #fff;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      height: 100dvh;
+      width: 100vw;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    /* ---- Stars / jungle speckles ---- */
+    #stars { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+    .star {
+      position: absolute;
+      width: 3px; height: 3px;
+      background: #c8ffa0;
+      border-radius: 50%;
+      animation: twinkle 2.4s ease-in-out infinite;
+    }
+    @keyframes twinkle {
+      0%, 100% { opacity: .12; transform: scale(.8); }
+      50%       { opacity: 1;   transform: scale(1.6); }
+    }
+
+    /* ---- Deck ---- */
+    #deck { position: fixed; inset: 0; z-index: 10; }
+
+    /* ---- Slides ---- */
+    .slide {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      text-align: center;
+      padding: 1.5rem 2rem 5rem;
+      opacity: 0;
+      transform: scale(.88) translateY(14px);
+      pointer-events: none;
+      transition: opacity .48s ease, transform .48s ease;
+    }
+    .slide.active { opacity: 1; transform: scale(1) translateY(0); pointer-events: all; }
+
+    /* ---- Typography ---- */
+    h1 {
+      font-size: clamp(2.6rem, 10vw, 5.5rem);
+      font-weight: 900;
+      line-height: 1.05;
+      background: linear-gradient(135deg, #ff2e88 0%, #ffd60a 38%, #33d2ff 70%, #b14dff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      filter: drop-shadow(0 0 24px rgba(255,80,180,.55));
+      margin: .15em 0;
+    }
+    h2 {
+      font-size: clamp(1.7rem, 6.5vw, 3.2rem);
+      font-weight: 800;
+      color: #ffd60a;
+      text-shadow: 0 0 22px #ffd60a99;
+      margin: .2em 0;
+    }
+    .lead {
+      font-size: clamp(.95rem, 3.2vw, 1.35rem);
+      color: #cce;
+      max-width: 30em;
+      line-height: 1.6;
+      margin: .5em auto 0;
+    }
+    .big-emoji {
+      font-size: clamp(3rem, 13vw, 6.5rem);
+      line-height: 1.1;
+      filter: drop-shadow(0 0 14px rgba(255,210,10,.5));
+    }
+
+    /* ---- Buttons ---- */
+    .btn {
+      display: inline-block;
+      margin-top: 1.5em;
+      padding: .62em 2em;
+      font-size: clamp(.95rem, 3vw, 1.25rem);
+      font-weight: 700;
+      letter-spacing: .04em;
+      border: none; border-radius: 999px;
+      cursor: pointer;
+      background: linear-gradient(135deg, #ff2e88, #b14dff);
+      color: #fff;
+      box-shadow: 0 0 22px rgba(255,46,136,.55);
+      transition: transform .15s, box-shadow .15s;
+    }
+    .btn:hover  { transform: scale(1.07); box-shadow: 0 0 34px rgba(255,46,136,.75); }
+    .btn:active { transform: scale(.95); }
+    .btn-gold {
+      background: linear-gradient(135deg, #ffd60a, #ff7a2e);
+      color: #1a0800;
+      box-shadow: 0 0 22px rgba(255,214,10,.55);
+    }
+    .btn-gold:hover { box-shadow: 0 0 34px rgba(255,214,10,.75); }
+
+    /* ---- Name input ---- */
+    input[type=text] {
+      margin-top: 1em;
+      padding: .55em 1.4em;
+      font-size: clamp(.95rem, 3vw, 1.2rem);
+      border: 2px solid #b14dff; border-radius: 999px;
+      background: rgba(255,255,255,.07);
+      color: #fff; text-align: center; outline: none;
+      width: min(90vw, 22em);
+      transition: border-color .25s, box-shadow .25s;
+    }
+    input[type=text]::placeholder { color: rgba(255,255,255,.35); }
+    input[type=text]:focus { border-color: #ff2e88; box-shadow: 0 0 18px rgba(255,46,136,.45); }
+
+    /* ---- Nav buttons ---- */
+    #backBtn {
+      position: fixed; left: 1.2rem; bottom: 3.6rem;
+      width: 2.8rem; height: 2.8rem; border-radius: 50%;
+      border: none; background: rgba(255,255,255,.12); color: #fff;
+      font-size: 1.3rem; cursor: pointer; display: none; z-index: 40;
+      transition: background .2s;
+    }
+    #backBtn.show { display: flex; align-items: center; justify-content: center; }
+    #backBtn:hover { background: rgba(255,255,255,.25); }
+
+    #soundBtn {
+      position: fixed; right: 1.2rem; bottom: 3.6rem;
+      width: 2.8rem; height: 2.8rem; border-radius: 50%;
+      border: none; background: rgba(255,255,255,.12);
+      font-size: 1.2rem; cursor: pointer; z-index: 40;
+      display: flex; align-items: center; justify-content: center;
+      transition: background .2s, transform .2s;
+    }
+    #soundBtn:hover { background: rgba(255,255,255,.25); }
+    #soundBtn.pulse { animation: sPulse 1.8s ease-in-out infinite; }
+    @keyframes sPulse {
+      0%, 100% { transform: scale(1); }
+      50%       { transform: scale(1.2); }
+    }
+
+    /* ---- Dots ---- */
+    #dots {
+      position: fixed; bottom: 1.3rem;
+      left: 50%; transform: translateX(-50%);
+      display: flex; gap: .5rem; z-index: 40;
+    }
+    #dots i {
+      display: block; width: .6rem; height: .6rem;
+      border-radius: 50%; background: rgba(255,255,255,.22);
+      transition: background .3s, transform .3s;
+    }
+    #dots i.on { background: #ff2e88; transform: scale(1.4); }
+
+    /* ---- FX layer ---- */
+    #fx { position: fixed; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; }
+    .spark  { position: absolute; border-radius: 50%; }
+    .rocket { position: absolute; border-radius: 3px; width: 5px; height: 14px; }
+
+    /* ---- Confetti ---- */
+    .confetti-piece { position: absolute; top: -14px; }
+
+    /* ---- Balloons ---- */
+    .balloon {
+      position: absolute; bottom: -140px;
+      display: flex; flex-direction: column-reverse; align-items: center;
+    }
+    .bbody {
+      width: 50px; height: 62px;
+      background: var(--bc, #ff2e88);
+      border-radius: 50% 50% 50% 50% / 55% 55% 45% 45%;
+      box-shadow: 0 0 14px color-mix(in srgb, var(--bc, #ff2e88) 50%, transparent);
+      position: relative;
+    }
+    .bbody::after {
+      content: '';
+      position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%);
+      border: 5px solid transparent;
+      border-top: 10px solid var(--bc, #ff2e88);
+    }
+    .bstring { width: 1px; height: 38px; background: rgba(255,255,255,.35); }
+
+    /* ---- Candy shapes ---- */
+    .cwrap  { display: inline-block; width: 22px; height: 30px; background: var(--cc,#ff2e88); border-radius: 4px; box-shadow: 0 0 7px var(--cc,#ff2e88); }
+    .cdrop  { display: inline-block; width: 18px; height: 26px; background: var(--cc,#06d6c4); border-radius: 50% 50% 40% 40%; box-shadow: 0 0 7px var(--cc,#06d6c4); }
+    .cround { display: inline-block; width: 20px; height: 20px; background: var(--cc,#ffd60a); border-radius: 50%; box-shadow: 0 0 7px var(--cc,#ffd60a); }
+
+    /* ---- Info grid ---- */
+    .info-grid { margin-top: .9em; display: flex; flex-direction: column; gap: .65em; }
+    .info-row {
+      display: flex; align-items: flex-start; gap: .65em;
+      font-size: clamp(.88rem, 2.7vw, 1.1rem); color: #cce; text-align: left;
+    }
+    .info-row > span:first-child { font-size: 1.5em; flex-shrink: 0; }
+    .info-row strong { color: #ffd60a; }
+
+    /* ---- Dino footprint flourish ---- */
+    .dino-tag {
+      display: inline-block;
+      font-size: clamp(.75rem, 2.2vw, 1rem);
+      background: rgba(100, 230, 80, .18);
+      border: 1px solid rgba(100,230,80,.35);
+      color: #a8f080;
+      border-radius: 999px;
+      padding: .25em .9em;
+      margin-top: .6em;
+      letter-spacing: .06em;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+<div id="stars"></div>
+
+<div id="deck">
+
+  <button id="soundBtn" onclick="toggleSound()" class="pulse">🔊</button>
+  <button id="backBtn" onclick="prev()">‹</button>
+
+  <!-- ==============================
+       SLIDE 1 – Välkommen
+       ============================== -->
+  <div class="slide active" id="welcome">
+    <div class="big-emoji">🦕🎂🦖</div>
+    <h1>Gottfrid<br>fyller 5!</h1>
+    <p class="lead">Du är inbjuden till det häftigaste dinosaurie-kalaset på hela planeten!</p>
+    <button class="btn" onclick="next()">Öppna inbjudan →</button>
+  </div>
+
+  <!-- ==============================
+       SLIDE 2 – Namn
+       ============================== -->
+  <div class="slide" id="name">
+    <div class="big-emoji">🦕</div>
+    <h2>Vem är du, äventyrare?</h2>
+    <p class="lead">Skriv ditt namn så personaliserar vi kalaset!</p>
+    <input type="text" id="nameInput" placeholder="Ditt namn…" maxlength="30"
+           onkeydown="if(event.key==='Enter') submitName()">
+    <button class="btn btn-gold" onclick="submitName()">Det är jag! 🦖</button>
+  </div>
+
+  <!-- ==============================
+       SLIDE 3 – Dans
+       ============================== -->
+  <div class="slide" id="dans">
+    <div class="big-emoji">🦖🕺💃</div>
+    <h2>Hej, <span class="guest-name">kompis</span>!</h2>
+    <p class="lead">Välkommen till Gottfrids disco-dinosaurie-kalas! Det blir dans, lek och massa dinosaurie-bus!</p>
+    <button class="btn" onclick="next()">Och sedan? →</button>
+  </div>
+
+  <!-- ==============================
+       SLIDE 4 – Godis
+       ============================== -->
+  <div class="slide" id="godis">
+    <div class="big-emoji">🍬🦕🎂</div>
+    <h2>Godis &amp; Dino-tårta!</h2>
+    <p class="lead">Det blir massor av godis, dinosaurie-tårta och alla möjliga godsaker. Kom hungrig!</p>
+    <button class="btn" onclick="next()">Var &amp; när? →</button>
+  </div>
+
+  <!-- ==============================
+       SLIDE 5 – Info
+       ============================== -->
+  <div class="slide" id="info">
+    <h2>📋 Praktiskt</h2>
+    <div class="info-grid">
+      <div class="info-row">
+        <span>📅</span>
+        <span><strong>Datum:</strong> [FYLL I DATUM]</span>
+      </div>
+      <div class="info-row">
+        <span>⏰</span>
+        <span><strong>Tid:</strong> kl [TID] – [SLUTTID]</span>
+      </div>
+      <div class="info-row">
+        <span>📍</span>
+        <span><strong>Adress:</strong> [ADRESS], [ORT]</span>
+      </div>
+      <div class="info-row">
+        <span>📞</span>
+        <span><strong>OSA senast:</strong> [OSA-DATUM] till [TELEFON / EPOST]</span>
+      </div>
+    </div>
+    <button class="btn btn-gold" onclick="next()">OSA →</button>
+  </div>
+
+  <!-- ==============================
+       SLIDE 6 – OSA
+       ============================== -->
+  <div class="slide" id="rsvp">
+    <div id="rsvp-area">
+      <div class="big-emoji">🎊🦕🎊</div>
+      <h2>Kommer du?</h2>
+      <p class="lead">Gottfrid &amp; familjen hoppas att du kan vara med och fira!</p>
+      <button class="btn btn-gold" onclick="rsvp()">Ja, jag kommer! 🦖</button>
+    </div>
+  </div>
+
+</div><!-- /deck -->
+
+<div class="dots" id="dots"></div>
+<div id="fx"></div>
+
+<script>
+  const palette=['#ff2e88','#ff7a2e','#ffd60a','#06d6c4','#b14dff','#19e58c','#33d2ff','#ff5da0'];
+  const pick=()=>palette[Math.floor(Math.random()*palette.length)];
+  const fx=document.getElementById('fx');
+  const slides=Array.from(document.querySelectorAll('.slide'));
+  let idx=0, guestName='kompis';
+
+  /* ---- STARS ---- */
+  (function(){
+    const s=document.getElementById('stars');
+    for(let i=0;i<46;i++){
+      const d=document.createElement('div'); d.className='star';
+      d.style.left=Math.random()*100+'vw'; d.style.top=Math.random()*100+'vh';
+      d.style.animationDelay=(Math.random()*2.4)+'s';
+      const sc=.5+Math.random(); d.style.transform='scale('+sc+')';
+      s.appendChild(d);
+    }
+  })();
+
+  /* ---- DOTS ---- */
+  const dotsEl=document.getElementById('dots');
+  slides.forEach(()=>dotsEl.appendChild(document.createElement('i')));
+  const dots=Array.from(dotsEl.children);
+  const updateDots=()=>dots.forEach((d,i)=>d.classList.toggle('on',i===idx));
+
+  /* ---- FIREWORKS (silent – no popSFX) ---- */
+  function burst(x,y){
+    const cA=pick(), cB=Math.random()>.5?pick():cA;
+    const n=30+Math.floor(Math.random()*18);
+    const fl=document.createElement('div');
+    fl.className='spark'; fl.style.left=x+'px'; fl.style.top=y+'px';
+    fl.style.width='26px'; fl.style.height='26px'; fl.style.marginLeft='-13px'; fl.style.marginTop='-13px';
+    fl.style.background='#fff'; fl.style.boxShadow='0 0 40px 20px rgba(255,255,255,.8)';
+    fx.appendChild(fl);
+    fl.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(2.4)'}],{duration:380,easing:'ease-out'});
+    setTimeout(()=>fl.remove(),420);
+    for(let i=0;i<n;i++){
+      const s=document.createElement('div'); s.className='spark';
+      const ang=(Math.PI*2/n)*i+Math.random()*.25, dist=70+Math.random()*80;
+      const dx=Math.cos(ang)*dist, dy=Math.sin(ang)*dist;
+      const col=i%2?cA:cB;
+      s.style.left=x+'px'; s.style.top=y+'px'; s.style.background=col;
+      s.style.boxShadow='0 0 10px '+col;
+      const sz=5+Math.random()*5; s.style.width=sz+'px'; s.style.height=sz+'px';
+      fx.appendChild(s);
+      s.animate([
+        {transform:'translate(0,0) scale(1.2)',opacity:1},
+        {transform:'translate('+dx+'px,'+(dy+50)+'px) scale(.2)',opacity:0}
+      ],{duration:1000+Math.random()*600,easing:'cubic-bezier(.12,.8,.3,1)'});
+      setTimeout(()=>s.remove(),1700);
+    }
+  }
+  function rocket(targetX,targetY){
+    const r=document.createElement('div'); r.className='rocket';
+    r.style.left=targetX+'px'; r.style.top=window.innerHeight+'px';
+    r.style.background=pick();
+    fx.appendChild(r);
+    const dur=520+Math.random()*260;
+    r.animate([{transform:'translateY(0)',opacity:1},
+               {transform:'translateY('+(targetY-window.innerHeight)+'px)',opacity:1}],
+              {duration:dur,easing:'cubic-bezier(.25,.7,.4,1)'});
+    setTimeout(()=>{ r.remove(); burst(targetX,targetY); },dur);
+  }
+  let fwTimer=null, fwRate=900;
+  function startFW(rate){ fwRate=rate||900; stopFW();
+    fwTimer=setInterval(()=>rocket(40+Math.random()*(innerWidth-80),
+                                   60+Math.random()*innerHeight*0.42), fwRate); }
+  function stopFW(){ clearInterval(fwTimer); fwTimer=null; }
+
+  /* ---- CONFETTI ---- */
+  function confetti(amount){
+    for(let i=0;i<amount;i++){
+      const c=document.createElement('div'); c.className='confetti-piece';
+      const sz=6+Math.random()*9;
+      c.style.left=Math.random()*100+'vw'; c.style.width=sz+'px'; c.style.height=(sz*.6)+'px';
+      c.style.background=pick(); if(Math.random()>.5) c.style.borderRadius='50%';
+      fx.appendChild(c);
+      const dur=2600+Math.random()*2600;
+      c.animate([{transform:'translateY(0) rotate(0)',opacity:1},
+                 {transform:'translateY(112vh) rotate(900deg)',opacity:.85}],
+                {duration:dur,easing:'linear'});
+      setTimeout(()=>c.remove(),dur+100);
+    }
+  }
+  let confTimer=setInterval(()=>confetti(4),1400); confetti(70);
+
+  /* ---- CSS BALLOONS (floating) ---- */
+  setInterval(()=>{
+    const b=document.createElement('div'); b.className='balloon';
+    b.innerHTML='<span class="bstring"></span><span class="bbody" style="--bc:'+pick()+'"></span>';
+    b.style.left=Math.random()*92+'vw';
+    fx.appendChild(b);
+    const dur=6500+Math.random()*3500, drift=(Math.random()*120-60);
+    b.animate([{transform:'translateY(0) translateX(0)',opacity:.9},
+               {transform:'translateY(-124vh) translateX('+drift+'px)',opacity:.9}],
+              {duration:dur,easing:'linear'});
+    setTimeout(()=>b.remove(),dur+100);
+  },2400);
+
+  /* ---- CSS CANDY RAIN (godis slide only) ---- */
+  let candyTimer=null;
+  function candyRain(){ stopCandy();
+    candyTimer=setInterval(()=>{
+      const c=document.createElement('div'); c.className='confetti-piece';
+      const t=['cwrap','cdrop','cround'][Math.floor(Math.random()*3)];
+      c.innerHTML='<span class="'+t+'" style="--cc:'+pick()+'"></span>';
+      c.style.left=Math.random()*100+'vw';
+      fx.appendChild(c);
+      const dur=2800+Math.random()*1800;
+      c.animate([{transform:'translateY(0) rotate(0)',opacity:1},
+                 {transform:'translateY(112vh) rotate(540deg)',opacity:1}],{duration:dur,easing:'linear'});
+      setTimeout(()=>c.remove(),dur+100);
+    },170);
+  }
+  function stopCandy(){ clearInterval(candyTimer); candyTimer=null; }
+
+  /* ---- NAV ---- */
+  function goTo(i){
+    if(i<0||i>=slides.length) return;
+    slides[idx].classList.remove('active'); idx=i; slides[idx].classList.add('active');
+    updateDots();
+    document.getElementById('backBtn').classList.toggle('show', idx>0);
+    onEnter(slides[idx].id);
+    dinoRoar();
+    for(let k=0;k<2;k++) setTimeout(()=>rocket(innerWidth*(.25+.5*Math.random()), innerHeight*(.2+.2*Math.random())), k*180);
+  }
+  const next=()=>goTo(idx+1), prev=()=>goTo(idx-1);
+
+  function submitName(){
+    const v=document.getElementById('nameInput').value.trim();
+    guestName=v||'kompis';
+    document.querySelectorAll('.guest-name').forEach(el=>el.textContent=guestName);
+    next();
+  }
+
+  function onEnter(id){
+    stopCandy();
+    if(id==='welcome'||id==='dans'||id==='info'){ startFW(550); }
+    else { startFW(1000); }
+    if(id==='godis') candyRain();
+    if(id==='name') setTimeout(()=>document.getElementById('nameInput').focus(),400);
+  }
+
+  /* ---- RSVP ---- */
+  function rsvp(){
+    confetti(200); startFW(250);
+    for(let k=0;k<6;k++) setTimeout(()=>rocket(innerWidth*Math.random(),innerHeight*(.15+.3*Math.random())),k*150);
+    setTimeout(()=>startFW(550),2600);
+    document.getElementById('rsvp-area').innerHTML=
+      '<h2 style="font-size:clamp(1.6rem,7vw,2.6rem)">Yay! 🦕</h2>'+
+      '<p class="lead" style="margin:.3em auto 0">Vi ses på kalaset, <span class="guest-name">'+guestName+'</span>!</p>';
+  }
+
+  /* ---- TAP ANYWHERE = FIREWORK ---- */
+  document.getElementById('deck').addEventListener('pointerdown', e=>{
+    ensureAudio();
+    if(e.target.closest('button,input,a')) return;
+    rocket(e.clientX, e.clientY);
+  });
+
+  /* ============================================================
+     DISCO-MUSIK (Web Audio, ingen extern fil)
+     - Fyra-på-golvet baskagge (four on the floor)
+     - Öppna hi-hats på off-beat
+     - Claps på 2:an & 4:an
+     - Oktav-bas som studsar
+     - Stråk-stötar på off-beat + liten melodi-hook
+     Ackord: C – Am – F – G, ca 120 BPM
+     ============================================================ */
+  let actx=null, master=null, musicGain=null, sfxGain=null;
+  let soundEnabled=true, audioReady=false, musicTimer=null, stepTime=0, stepIdx=0, lastPop=0;
+
+  const TEMPO=120, SIXTEENTH=(60/TEMPO)/4;
+
+  const BASS={ C:[65.41,130.81], A:[55.00,110.00], F:[43.65,87.31], G:[49.00,98.00] };
+  const BASSKEYS=['C','A','F','G'];
+  const CHORDS=[
+    [261.63,329.63,392.00],
+    [220.00,261.63,329.63],
+    [174.61,220.00,261.63],
+    [196.00,246.94,293.66]
+  ];
+  const LEAD_NOTES={C5:523.25,D5:587.33,E5:659.25,G5:783.99,A5:880.00,C6:1046.50};
+  const LEADPATTERN=new Array(64).fill(null);
+  [[6,'G5'],[7,'A5'],[8,'G5'],[10,'E5'],[14,'D5'],
+   [22,'E5'],[24,'C5'],[26,'D5'],[30,'C5'],
+   [38,'A5'],[39,'G5'],[40,'E5'],[44,'D5'],
+   [54,'D5'],[56,'E5'],[58,'G5'],[60,'C6']].forEach(([i,n])=>LEADPATTERN[i]=n);
+
+  function noise(dur){
+    const b=actx.createBuffer(1, Math.ceil(actx.sampleRate*dur), actx.sampleRate);
+    const d=b.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+    const s=actx.createBufferSource(); s.buffer=b; return s;
+  }
+  function kick(t){
+    const o=actx.createOscillator(), g=actx.createGain();
+    o.frequency.setValueAtTime(150,t); o.frequency.exponentialRampToValueAtTime(48,t+0.11);
+    g.gain.setValueAtTime(0.9,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.18);
+    o.connect(g); g.connect(musicGain); o.start(t); o.stop(t+0.2);
+  }
+  function clap(t){
+    for(let k=0;k<3;k++){
+      const s=noise(0.04), bp=actx.createBiquadFilter(), g=actx.createGain();
+      bp.type='bandpass'; bp.frequency.value=1600; bp.Q.value=0.7;
+      const tt=t+k*0.012;
+      g.gain.setValueAtTime(0.4,tt); g.gain.exponentialRampToValueAtTime(0.001,tt+0.055);
+      s.connect(bp); bp.connect(g); g.connect(musicGain); s.start(tt); s.stop(tt+0.06);
+    }
+  }
+  function openHat(t){
+    const s=noise(0.2), hp=actx.createBiquadFilter(), g=actx.createGain();
+    hp.type='highpass'; hp.frequency.value=8500;
+    g.gain.setValueAtTime(0.2,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.17);
+    s.connect(hp); hp.connect(g); g.connect(musicGain); s.start(t); s.stop(t+0.2);
+  }
+  function closedHat(t,v){
+    const s=noise(0.04), hp=actx.createBiquadFilter(), g=actx.createGain();
+    hp.type='highpass'; hp.frequency.value=9000;
+    g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.03);
+    s.connect(hp); hp.connect(g); g.connect(musicGain); s.start(t); s.stop(t+0.04);
+  }
+  function bassNote(freq,t){
+    const o=actx.createOscillator(), g=actx.createGain(), lp=actx.createBiquadFilter();
+    o.type='sawtooth'; o.frequency.value=freq;
+    lp.type='lowpass'; lp.frequency.value=620; lp.Q.value=5;
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.linearRampToValueAtTime(0.5,t+0.008);
+    g.gain.exponentialRampToValueAtTime(0.0008,t+SIXTEENTH*1.7);
+    o.connect(lp); lp.connect(g); g.connect(musicGain);
+    o.start(t); o.stop(t+SIXTEENTH*2);
+  }
+  function stab(notes,t){
+    notes.forEach(f=>{
+      const o=actx.createOscillator(), g=actx.createGain(), lp=actx.createBiquadFilter();
+      o.type='sawtooth'; o.frequency.value=f;
+      lp.type='lowpass'; lp.frequency.value=2700;
+      g.gain.setValueAtTime(0.0001,t);
+      g.gain.linearRampToValueAtTime(0.13,t+0.006);
+      g.gain.exponentialRampToValueAtTime(0.0008,t+0.16);
+      o.connect(lp); lp.connect(g); g.connect(musicGain);
+      o.start(t); o.stop(t+0.18);
+    });
+  }
+  function leadNote(freq,t){
+    const o=actx.createOscillator(), g=actx.createGain();
+    o.type='triangle'; o.frequency.value=freq;
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.linearRampToValueAtTime(0.22,t+0.01);
+    g.gain.exponentialRampToValueAtTime(0.0008,t+SIXTEENTH*1.6);
+    o.connect(g); g.connect(musicGain);
+    o.start(t); o.stop(t+SIXTEENTH*2);
+  }
+  function scheduleStep(i,t){
+    const bar=Math.floor(i/16)%4, step=i%16;
+    const chord=CHORDS[bar], bk=BASSKEYS[bar];
+    if(step%4===0) kick(t);
+    if(step===4||step===12) clap(t);
+    if(step%2===0){
+      if(step%4===2) openHat(t); else closedHat(t,0.09);
+    } else closedHat(t,0.035);
+    if(step%2===0){ const oct=(step/2)%2; bassNote(BASS[bk][oct],t); }
+    if(step===2||step===6||step===10||step===14) stab(chord,t);
+    const lf=LEADPATTERN[i%64]; if(lf) leadNote(LEAD_NOTES[lf],t);
+  }
+  function musicLoop(){
+    if(!soundEnabled||!actx) return;
+    while(stepTime < actx.currentTime + 0.25){
+      scheduleStep(stepIdx, stepTime);
+      stepTime += SIXTEENTH; stepIdx=(stepIdx+1)%64;
+    }
+    musicTimer=setTimeout(musicLoop, 30);
+  }
+  function ensureAudio(){
+    if(!actx){
+      const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+      actx=new AC();
+      master=actx.createGain();    master.gain.value = soundEnabled?1:0; master.connect(actx.destination);
+      musicGain=actx.createGain(); musicGain.gain.value=0.26; musicGain.connect(master);
+      sfxGain=actx.createGain();   sfxGain.gain.value=0.7;    sfxGain.connect(master);
+    }
+    if(actx.state==='suspended') actx.resume();
+    audioReady=true;
+    if(soundEnabled && !musicTimer){ stepTime=actx.currentTime+0.1; stepIdx=0; musicLoop(); }
+  }
+  function toggleSound(){
+    soundEnabled=!soundEnabled;
+    const sb=document.getElementById('soundBtn');
+    sb.textContent = soundEnabled?'🔊':'🔇';
+    sb.classList.toggle('pulse', soundEnabled);
+    if(soundEnabled){ ensureAudio(); if(master) master.gain.linearRampToValueAtTime(1, actx.currentTime+0.2); }
+    else if(master){ master.gain.linearRampToValueAtTime(0, actx.currentTime+0.15);
+      clearTimeout(musicTimer); musicTimer=null; }
+  }
+
+  /* ---- DINOSAUR ROAR (on slide navigation) ---- */
+  function dinoRoar(){
+    if(!soundEnabled||!audioReady||!actx) return;
+    const t=actx.currentTime;
+
+    /* Low growl oscillator */
+    const o1=actx.createOscillator(), g1=actx.createGain(), lp1=actx.createBiquadFilter();
+    o1.type='sawtooth';
+    o1.frequency.setValueAtTime(85,t);
+    o1.frequency.exponentialRampToValueAtTime(36,t+0.55);
+    o1.frequency.exponentialRampToValueAtTime(58,t+1.0);
+    lp1.type='lowpass'; lp1.frequency.value=380; lp1.Q.value=4;
+    g1.gain.setValueAtTime(0.0001,t);
+    g1.gain.linearRampToValueAtTime(0.38,t+0.06);
+    g1.gain.exponentialRampToValueAtTime(0.0001,t+1.15);
+    o1.connect(lp1); lp1.connect(g1); g1.connect(sfxGain);
+    o1.start(t); o1.stop(t+1.2);
+
+    /* Mid growl layer */
+    const o2=actx.createOscillator(), g2=actx.createGain(), bp2=actx.createBiquadFilter();
+    o2.type='square';
+    o2.frequency.setValueAtTime(170,t);
+    o2.frequency.exponentialRampToValueAtTime(72,t+0.5);
+    o2.frequency.exponentialRampToValueAtTime(115,t+0.95);
+    bp2.type='bandpass'; bp2.frequency.value=210; bp2.Q.value=2;
+    g2.gain.setValueAtTime(0.0001,t);
+    g2.gain.linearRampToValueAtTime(0.18,t+0.08);
+    g2.gain.exponentialRampToValueAtTime(0.0001,t+1.05);
+    o2.connect(bp2); bp2.connect(g2); g2.connect(sfxGain);
+    o2.start(t); o2.stop(t+1.1);
+
+    /* Noise texture (body/air of the roar) */
+    const ns=noise(1.2), bpN=actx.createBiquadFilter(), g3=actx.createGain();
+    bpN.type='bandpass'; bpN.frequency.value=320; bpN.Q.value=0.6;
+    g3.gain.setValueAtTime(0.0001,t);
+    g3.gain.linearRampToValueAtTime(0.11,t+0.1);
+    g3.gain.exponentialRampToValueAtTime(0.0001,t+1.0);
+    ns.connect(bpN); bpN.connect(g3); g3.connect(sfxGain);
+    ns.start(t); ns.stop(t+1.2);
+  }
+
+  /* ---- INIT ---- */
+  updateDots(); startFW(550);
+</script>
+</body>
+</html>
