@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Bilracerspel 🚗</title>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #111; overflow: hidden; touch-action: none;
+      -webkit-user-select: none; user-select: none;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    canvas { display: block; }
+    #btns {
+      position: fixed; bottom: 24px; left: 0; right: 0;
+      display: flex; justify-content: space-between; padding: 0 28px;
+      pointer-events: none; z-index: 20;
+    }
+    .gb {
+      width: 78px; height: 78px; border-radius: 50%;
+      background: rgba(255,255,255,0.13); border: 2.5px solid rgba(255,255,255,0.3);
+      color: #fff; font-size: 32px; display: flex;
+      align-items: center; justify-content: center;
+      pointer-events: all; touch-action: none; cursor: pointer;
+      transition: background 0.1s;
+    }
+    .gb.pressed { background: rgba(255,255,255,0.32); transform: scale(0.93); }
+    #backLink {
+      position: fixed; top: 14px; left: 14px; z-index: 30;
+      background: rgba(0,0,0,0.45); color: #fff; text-decoration: none;
+      padding: 7px 16px; border-radius: 999px; font-size: 14px; font-weight: 600;
+      border: 1px solid rgba(255,255,255,0.22); transition: background 0.2s;
+    }
+    #backLink:hover { background: rgba(0,0,0,0.65); }
+  </style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="btns">
+  <div class="gb" id="bL">◀</div>
+  <div class="gb" id="bR">▶</div>
+</div>
+<a id="backLink" href="index.html">← Kalaset</a>
+<script>
+'use strict';
+
+/* ─── Canvas ──────────────────────────────────────── */
+const C = document.getElementById('c');
+const X = C.getContext('2d');
+C.width = innerWidth; C.height = innerHeight;
+addEventListener('resize', () => { C.width = innerWidth; C.height = innerHeight; layout(); });
+
+/* ─── Layout ──────────────────────────────────────── */
+let cX, roadX, roadW, laneW;
+const LANES = 3;
+function layout() {
+  cX   = C.width / 2;
+  roadW = Math.min(420, C.width * 0.74);
+  laneW = roadW / LANES;
+  roadX = cX - roadW / 2;
+}
+layout();
+
+/* ─── Input ───────────────────────────────────────── */
+const keys = {};
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.key)) e.preventDefault();
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+
+let btnL = false, btnR = false;
+function bindBtn(el, set) {
+  el.addEventListener('touchstart', e => { e.preventDefault(); set(true);  el.classList.add('pressed'); },    { passive: false });
+  el.addEventListener('touchend',   e => { e.preventDefault(); set(false); el.classList.remove('pressed'); }, { passive: false });
+  el.addEventListener('mousedown',  ()  => { set(true);  el.classList.add('pressed'); });
+  addEventListener    ('mouseup',   ()  => { set(false); document.getElementById('bL').classList.remove('pressed'); document.getElementById('bR').classList.remove('pressed'); });
+}
+bindBtn(document.getElementById('bL'), v => btnL = v);
+bindBtn(document.getElementById('bR'), v => btnR = v);
+
+let swipeDX = 0, _tx0 = null;
+C.addEventListener('touchstart', e => { if (e.target === C) { _tx0 = e.touches[0].clientX; swipeDX = 0; } }, { passive: true });
+C.addEventListener('touchmove',  e => { if (_tx0 !== null) swipeDX = e.touches[0].clientX - _tx0; }, { passive: true });
+C.addEventListener('touchend',   ()  => { _tx0 = null; swipeDX = 0; });
+
+C.addEventListener('click', handleClick);
+C.addEventListener('touchend', e => { if (e.target === C) handleClick(); }, { passive: true });
+addEventListener('keydown', e => {
+  if ((e.code === 'Space' || e.code === 'Enter') && gs.state !== 'play') { ensureAudio(); startGame(); }
+});
+function handleClick() { ensureAudio(); if (gs.state !== 'play') startGame(); }
+
+/* ─── Audio ───────────────────────────────────────── */
+let actx, engOsc, engOsc2, engGain, masterGain;
+function ensureAudio() {
+  if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  actx = new AC();
+  const comp = actx.createDynamicsCompressor(); comp.connect(actx.destination);
+  masterGain = actx.createGain(); masterGain.gain.value = 0.55; masterGain.connect(comp);
+  engGain = actx.createGain(); engGain.gain.value = 0; engGain.connect(masterGain);
+  const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 550;
+  engOsc  = actx.createOscillator(); engOsc.type  = 'sawtooth'; engOsc.frequency.value  = 80;
+  engOsc2 = actx.createOscillator(); engOsc2.type = 'sawtooth'; engOsc2.frequency.value = 83;
+  engOsc.connect(lp); engOsc2.connect(lp); lp.connect(engGain);
+  engOsc.start(); engOsc2.start();
+}
+function setEngine(t) { // t: 0..1
+  if (!actx) return;
+  const f = 68 + t * 145;
+  engOsc.frequency.setTargetAtTime(f,    actx.currentTime, 0.08);
+  engOsc2.frequency.setTargetAtTime(f+4, actx.currentTime, 0.08);
+  engGain.gain.setTargetAtTime(0.18, actx.currentTime, 0.05);
+}
+function stopEngine() {
+  if (engGain) engGain.gain.setTargetAtTime(0, actx.currentTime, 0.15);
+}
+function sfxCrash() {
+  if (!actx) return;
+  const t = actx.currentTime;
+  const buf = actx.createBuffer(1, actx.sampleRate * 0.55, actx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random()*2-1) * Math.pow(1 - i/d.length, 1.5);
+  const src = actx.createBufferSource(); src.buffer = buf;
+  const g = actx.createGain(); g.gain.setValueAtTime(0.85,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.55);
+  src.connect(g); g.connect(masterGain); src.start(t);
+}
+function sfxBeep(f, dur, vol = 0.28) {
+  if (!actx) return;
+  const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+  o.frequency.value = f; o.type = 'square';
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t+dur);
+  o.connect(g); g.connect(masterGain); o.start(t); o.stop(t+dur+0.01);
+}
+
+/* ─── Game state ──────────────────────────────────── */
+const gs = {
+  state: 'menu',
+  score: 0,
+  hiScore: +(localStorage.getItem('carHiScore') || 0),
+  frame: 0,
+  speed: 4,
+  markOff: 0,
+};
+
+/* ─── Player ──────────────────────────────────────── */
+const PW = 44, PH = 76;
+const pl = { x: 0, y: 0, vx: 0, inv: 0 };
+
+/* ─── Enemies ─────────────────────────────────────── */
+let enemies = [], eTimer = 0;
+const EW = 42, EH = 74;
+const ECOLORS = ['#2196F3','#4CAF50','#FF9800','#9C27B0','#00BCD4','#E91E63','#FF5722','#795548'];
+function lc(lane) { return roadX + laneW * (lane + 0.5); }
+function spawnEnemy() {
+  const lane = Math.floor(Math.random() * LANES);
+  if (enemies.some(e => e.lane === lane && e.y < EH * 2.8)) return;
+  enemies.push({
+    lane, x: lc(lane),
+    y: -(EH/2 + Math.random() * 40),
+    color: ECOLORS[Math.floor(Math.random() * ECOLORS.length)],
+    spd: gs.speed * (0.78 + Math.random() * 0.52),
+  });
+}
+
+/* ─── Particles ───────────────────────────────────── */
+let ptcls = [];
+function burst(x, y, col, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, s = 3 + Math.random() * 10;
+    ptcls.push({ x, y, vx: Math.cos(a)*s, vy: Math.sin(a)*s,
+      r: 3 + Math.random()*7, col, life: 0.65 + Math.random()*0.55, age: 0 });
+  }
+}
+
+/* ─── Scenery ─────────────────────────────────────── */
+let trees = [];
+function mkTree(y) {
+  const left = Math.random() < 0.5;
+  const margin = Math.max(14, left ? roadX - 30 : C.width - roadX - roadW - 30);
+  const x = left ? 10 + Math.random() * margin : roadX + roadW + 20 + Math.random() * margin;
+  return { x, y, r: 15 + Math.random() * 13, dark: Math.random() > 0.45 };
+}
+function initTrees() {
+  trees = [];
+  for (let i = 0; i < 24; i++) trees.push(mkTree(Math.random() * C.height));
+}
+
+/* ─── Draw helpers ────────────────────────────────── */
+function rr(x, y, w, h, r) {
+  X.beginPath(); X.moveTo(x+r,y);
+  X.arcTo(x+w,y, x+w,y+h, r); X.arcTo(x+w,y+h, x,y+h, r);
+  X.arcTo(x,y+h, x,y,     r); X.arcTo(x,y, x+w,y,     r);
+  X.closePath();
+}
+
+/* ─── Draw road ───────────────────────────────────── */
+function drawRoad() {
+  const H = C.height, W = C.width;
+
+  // Grass
+  X.fillStyle = '#2a5e16'; X.fillRect(0, 0, W, H);
+  X.fillStyle = 'rgba(0,0,0,0.07)';
+  for (let y = gs.markOff % 48; y < H; y += 48) X.fillRect(0, y, W, 24);
+
+  // Road surface
+  const rg = X.createLinearGradient(roadX, 0, roadX+roadW, 0);
+  rg.addColorStop(0,    '#363636');
+  rg.addColorStop(0.1,  '#464646');
+  rg.addColorStop(0.9,  '#464646');
+  rg.addColorStop(1,    '#363636');
+  X.fillStyle = rg; X.fillRect(roadX, 0, roadW, H);
+
+  // Rumble strips
+  const sh = 34;
+  for (let y = (gs.markOff * 1.4 | 0) % (sh*2); y < H + sh; y += sh*2) {
+    X.fillStyle = '#cc1f1f'; X.fillRect(roadX-13, y, 13, sh); X.fillRect(roadX+roadW, y, 13, sh);
+    X.fillStyle = '#eee';    X.fillRect(roadX-13, y+sh, 13, sh); X.fillRect(roadX+roadW, y+sh, 13, sh);
+  }
+
+  // Edge lines
+  X.strokeStyle = '#fff'; X.lineWidth = 4; X.setLineDash([]);
+  X.beginPath(); X.moveTo(roadX,0); X.lineTo(roadX,H); X.stroke();
+  X.beginPath(); X.moveTo(roadX+roadW,0); X.lineTo(roadX+roadW,H); X.stroke();
+
+  // Lane dashes
+  X.strokeStyle = 'rgba(255,255,255,0.72)'; X.lineWidth = 3;
+  X.setLineDash([44, 34]); X.lineDashOffset = -gs.markOff;
+  for (let l = 1; l < LANES; l++) {
+    X.beginPath(); X.moveTo(roadX+laneW*l,0); X.lineTo(roadX+laneW*l,H); X.stroke();
+  }
+  X.setLineDash([]);
+}
+
+/* ─── Draw tree ───────────────────────────────────── */
+function drawTree(t) {
+  X.fillStyle = '#3a1f08'; X.fillRect(t.x-5, t.y, 10, t.r*0.6);
+  X.fillStyle = t.dark ? '#1d5a0d' : '#2c8515';
+  X.beginPath(); X.arc(t.x, t.y-t.r*0.3, t.r, 0, Math.PI*2); X.fill();
+  X.fillStyle = t.dark ? '#24701a' : '#39a81e';
+  X.beginPath(); X.arc(t.x-t.r*0.22, t.y-t.r*0.58, t.r*0.63, 0, Math.PI*2); X.fill();
+}
+
+/* ─── Draw car ────────────────────────────────────── */
+function drawCar(x, y, w, h, col, flipped) {
+  X.save(); X.translate(x, y);
+  if (flipped) X.rotate(Math.PI);
+  const hw = w/2, hh = h/2;
+
+  // Shadow
+  rr(-hw+3, -hh+7, w, h, 9); X.fillStyle = 'rgba(0,0,0,0.2)'; X.fill();
+
+  // Body
+  rr(-hw, -hh, w, h, 9); X.fillStyle = col; X.fill();
+
+  // Metallic sheen
+  const g = X.createLinearGradient(-hw, -hh, hw, hh);
+  g.addColorStop(0, 'rgba(255,255,255,0.28)'); g.addColorStop(0.55, 'rgba(255,255,255,0)');
+  rr(-hw, -hh, w, h, 9); X.fillStyle = g; X.fill();
+
+  // Windshield (front)
+  rr(-hw+5, -hh+9, w-10, h*0.26, 5); X.fillStyle = 'rgba(135,215,255,0.82)'; X.fill();
+  // Rear window
+  rr(-hw+5, hh-9-h*0.19, w-10, h*0.19, 4); X.fillStyle = 'rgba(135,215,255,0.62)'; X.fill();
+
+  // Headlights
+  X.fillStyle = '#ffffcc';
+  X.fillRect(-hw+3, -hh+2, 11, 5); X.fillRect(hw-14, -hh+2, 11, 5);
+
+  // Glow from headlights
+  const hl = X.createRadialGradient(-hw+8, -hh-2, 0, -hw+8, -hh-2, 18);
+  hl.addColorStop(0, 'rgba(255,255,160,0.35)'); hl.addColorStop(1, 'rgba(255,255,160,0)');
+  X.fillStyle = hl; X.fillRect(-hw-12, -hh-20, 40, 28);
+  const hr = X.createRadialGradient(hw-8, -hh-2, 0, hw-8, -hh-2, 18);
+  hr.addColorStop(0, 'rgba(255,255,160,0.35)'); hr.addColorStop(1, 'rgba(255,255,160,0)');
+  X.fillStyle = hr; X.fillRect(hw-30, -hh-20, 40, 28);
+
+  // Taillights
+  X.fillStyle = '#ff2222';
+  X.fillRect(-hw+3, hh-7, 11, 5); X.fillRect(hw-14, hh-7, 11, 5);
+
+  // Wheels
+  X.fillStyle = '#141414';
+  const wpos = [[-hw-4, -hh+17], [hw+4, -hh+17], [-hw-4, hh-17], [hw+4, hh-17]];
+  for (const [wx, wy] of wpos) {
+    X.beginPath(); X.ellipse(wx, wy, 7, 5.5, 0, 0, Math.PI*2); X.fill();
+    X.fillStyle = '#555';
+    X.beginPath(); X.ellipse(wx, wy, 3, 2.5, 0, 0, Math.PI*2); X.fill();
+    X.fillStyle = '#141414';
+  }
+
+  X.restore();
+}
+
+/* ─── HUD ─────────────────────────────────────────── */
+function drawHUD() {
+  const kmh = Math.round(gs.speed * 20);
+
+  // Score
+  X.fillStyle = 'rgba(0,0,0,0.38)'; rr(cX-68,10,136,34,17); X.fill();
+  X.textAlign = 'center'; X.fillStyle = '#fff'; X.font = 'bold 20px system-ui';
+  X.fillText(`Poäng: ${gs.score}`, cX, 32);
+
+  // Speed
+  X.fillStyle = 'rgba(0,0,0,0.38)'; rr(C.width-116,10,106,34,17); X.fill();
+  X.textAlign = 'right'; X.fillStyle = '#ffd60a'; X.fillText(`${kmh} km/h`, C.width-14, 32);
+
+  // Hi-score
+  X.fillStyle = 'rgba(0,0,0,0.38)'; rr(10,10,118,34,17); X.fill();
+  X.textAlign = 'left'; X.fillStyle = '#aaeeff'; X.fillText(`Bäst: ${gs.hiScore}`, 18, 32);
+}
+
+/* ─── Update ──────────────────────────────────────── */
+function update() {
+  const f = ++gs.frame;
+
+  // Speed ramp: 4 → 15 over ~25 sec
+  gs.speed  = 4 + Math.min(f / 1500, 1) * 11;
+  gs.markOff = (gs.markOff + gs.speed) % 78;
+
+  // Steering
+  let dx = 0;
+  if (keys['ArrowLeft']  || keys['KeyA'] || btnL) dx -= 1;
+  if (keys['ArrowRight'] || keys['KeyD'] || btnR) dx += 1;
+  if (swipeDX !== 0) dx += Math.sign(swipeDX) * Math.min(Math.abs(swipeDX) / 70, 1);
+
+  pl.vx  = pl.vx * 0.74 + dx * 5.8 * 0.26;
+  pl.x  += pl.vx;
+  pl.x   = Math.max(roadX + PW/2 + 6, Math.min(roadX + roadW - PW/2 - 6, pl.x));
+
+  // Vertical nudge
+  if (keys['ArrowUp']   || keys['KeyW']) pl.y = Math.max(C.height * 0.22, pl.y - 3);
+  if (keys['ArrowDown'] || keys['KeyS']) pl.y = Math.min(C.height - 90,   pl.y + 3);
+
+  // Enemies
+  if (++eTimer >= Math.max(36, 100 - f * 0.045)) { spawnEnemy(); eTimer = 0; }
+  for (let i = enemies.length-1; i >= 0; i--) {
+    const e = enemies[i];
+    e.x = lc(e.lane);
+    e.y += e.spd;
+    if (e.y > C.height + EH) enemies.splice(i, 1);
+  }
+
+  // Collision
+  if (pl.inv <= 0) {
+    for (const e of enemies) {
+      if (Math.abs(pl.x - e.x) < (PW + EW)/2 - 8 && Math.abs(pl.y - e.y) < (PH + EH)/2 - 8) {
+        burst(pl.x, pl.y, '#e8342a', 24);
+        burst(e.x, e.y, e.color, 18);
+        sfxCrash(); stopEngine();
+        if (gs.score > gs.hiScore) {
+          gs.hiScore = gs.score;
+          localStorage.setItem('carHiScore', gs.hiScore);
+        }
+        gs.state = 'dead';
+        return;
+      }
+    }
+  } else { pl.inv--; }
+
+  // Score
+  if (f % 20 === 0) gs.score++;
+
+  // Engine sound
+  setEngine(gs.speed / 15);
+
+  // Particles
+  for (let i = ptcls.length-1; i >= 0; i--) {
+    const p = ptcls[i]; p.age += 1/60; p.x += p.vx; p.y += p.vy; p.vy += 0.28;
+    if (p.age >= p.life) ptcls.splice(i, 1);
+  }
+
+  // Trees
+  for (let i = trees.length-1; i >= 0; i--) {
+    trees[i].y += gs.speed;
+    if (trees[i].y > C.height + 60) trees.splice(i, 1, mkTree(-70));
+  }
+}
+
+/* ─── Draw play ───────────────────────────────────── */
+function drawPlay() {
+  drawRoad();
+  trees.forEach(t => drawTree(t));
+  enemies.forEach(e => drawCar(e.x, e.y, EW, EH, e.color, true));
+
+  // Speed lines at high speed
+  if (gs.speed > 10) {
+    const alpha = (gs.speed - 10) / 10 * 0.18;
+    X.strokeStyle = `rgba(255,255,255,${alpha})`;
+    X.lineWidth = 1;
+    for (let i = 0; i < 12; i++) {
+      const sx = roadX + Math.random() * roadW;
+      const sy = Math.random() * C.height;
+      const len = 20 + gs.speed * 4;
+      X.beginPath(); X.moveTo(sx, sy); X.lineTo(sx, sy + len); X.stroke();
+    }
+  }
+
+  if (pl.inv <= 0 || gs.frame % 6 < 3) drawCar(pl.x, pl.y, PW, PH, '#e8342a', false);
+
+  ptcls.forEach(p => {
+    X.globalAlpha = Math.max(0, 1 - p.age / p.life);
+    X.fillStyle = p.col; X.beginPath(); X.arc(p.x, p.y, p.r, 0, Math.PI*2); X.fill();
+  });
+  X.globalAlpha = 1;
+  drawHUD();
+}
+
+/* ─── Menu screen ─────────────────────────────────── */
+function drawMenu() {
+  drawRoad(); trees.forEach(t => drawTree(t));
+  X.fillStyle = 'rgba(0,0,0,0.56)'; X.fillRect(0, 0, C.width, C.height);
+
+  const cx = C.width/2, cy = C.height/2;
+  X.textAlign = 'center';
+
+  // Title
+  X.font = `bold ${Math.min(C.width*0.09, 60)}px system-ui`;
+  X.shadowColor = '#ffd60a'; X.shadowBlur = 22;
+  X.fillStyle = '#ffd60a'; X.fillText('🚗 BILRACERSPEL', cx, cy - 108);
+  X.shadowBlur = 0;
+
+  X.fillStyle = '#eee'; X.font = `${Math.min(C.width*0.042, 24)}px system-ui`;
+  X.fillText('Undvik bilar — kör så långt du kan!', cx, cy - 60);
+
+  X.fillStyle = '#aac'; X.font = `${Math.min(C.width*0.034, 19)}px system-ui`;
+  X.fillText('🎮  Piltangenter / WASD', cx, cy - 8);
+  X.fillText('📱  Knappar ◀ ▶ eller dra fingret', cx, cy + 24);
+  X.fillText('⎵  Mellanslag för att starta', cx, cy + 56);
+
+  // Start button
+  const bw = 228, bh = 58, bx = cx-bw/2, by = cy + 88;
+  rr(bx, by, bw, bh, 29);
+  const bg = X.createLinearGradient(bx, by, bx+bw, by+bh);
+  bg.addColorStop(0, '#ff2e88'); bg.addColorStop(1, '#b14dff');
+  X.fillStyle = bg; X.fill();
+  X.fillStyle = '#fff'; X.font = `bold 23px system-ui`;
+  X.fillText('STARTA  ▶', cx, by + 37);
+
+  if (gs.hiScore > 0) {
+    X.fillStyle = '#ffd60a'; X.font = `${Math.min(C.width*0.038, 21)}px system-ui`;
+    X.fillText(`🏆 Rekord: ${gs.hiScore} poäng`, cx, by + bh + 40);
+  }
+}
+
+/* ─── Dead screen ─────────────────────────────────── */
+function drawDead() {
+  drawRoad(); trees.forEach(t => drawTree(t));
+  X.fillStyle = 'rgba(0,0,0,0.6)'; X.fillRect(0, 0, C.width, C.height);
+
+  ptcls.forEach(p => {
+    X.globalAlpha = Math.max(0, 1 - p.age / p.life);
+    X.fillStyle = p.col; X.beginPath(); X.arc(p.x, p.y, p.r, 0, Math.PI*2); X.fill();
+  });
+  X.globalAlpha = 1;
+
+  const cx = C.width/2, cy = C.height/2;
+  X.textAlign = 'center';
+
+  X.font = `bold ${Math.min(C.width*0.085, 56)}px system-ui`;
+  X.shadowColor = '#ff2e88'; X.shadowBlur = 20;
+  X.fillStyle = '#ff2e88'; X.fillText('💥 KRASCH!', cx, cy - 108);
+  X.shadowBlur = 0;
+
+  X.fillStyle = '#fff'; X.font = `bold ${Math.min(C.width*0.055, 34)}px system-ui`;
+  X.fillText(`Poäng: ${gs.score}`, cx, cy - 50);
+
+  const isNew = gs.score >= gs.hiScore && gs.score > 0;
+  X.fillStyle = isNew ? '#ffd60a' : '#aaa';
+  X.font = `bold ${Math.min(C.width*0.042, 24)}px system-ui`;
+  X.fillText(isNew ? '🏆 Nytt rekord!' : `Rekord: ${gs.hiScore}`, cx, cy - 8);
+
+  const bw = 248, bh = 58, bx = cx-bw/2, by = cy + 40;
+  rr(bx, by, bw, bh, 29);
+  const bg = X.createLinearGradient(bx, by, bx+bw, by+bh);
+  bg.addColorStop(0, '#ff2e88'); bg.addColorStop(1, '#b14dff');
+  X.fillStyle = bg; X.fill();
+  X.fillStyle = '#fff'; X.font = `bold 23px system-ui`;
+  X.fillText('SPELA IGEN  ↺', cx, by + 37);
+
+  X.fillStyle = '#99a'; X.font = `${Math.min(C.width*0.032, 17)}px system-ui`;
+  X.fillText('Klicka / tryck var som helst', cx, by + bh + 32);
+}
+
+/* ─── Start ───────────────────────────────────────── */
+function startGame() {
+  gs.state = 'play'; gs.score = 0; gs.frame = 0; gs.speed = 4; gs.markOff = 0;
+  enemies = []; ptcls = []; eTimer = 0;
+  pl.x = cX; pl.y = C.height - 140; pl.vx = 0; pl.inv = 90;
+  initTrees();
+  sfxBeep(440, 0.08, 0.25);
+  setTimeout(() => sfxBeep(660, 0.08, 0.25), 90);
+  setTimeout(() => sfxBeep(880, 0.13, 0.3),  180);
+}
+
+/* ─── Main loop ───────────────────────────────────── */
+initTrees();
+
+function loop() {
+  if (gs.state === 'menu') {
+    gs.markOff = (gs.markOff + 3) % 78;
+    for (let i = trees.length-1; i >= 0; i--) {
+      trees[i].y += 3;
+      if (trees[i].y > C.height + 60) trees.splice(i, 1, mkTree(-70));
+    }
+    drawMenu();
+  } else if (gs.state === 'play') {
+    update(); drawPlay();
+  } else {
+    for (let i = ptcls.length-1; i >= 0; i--) {
+      const p = ptcls[i]; p.age += 1/60; p.x += p.vx; p.y += p.vy; p.vy += 0.28;
+      if (p.age >= p.life) ptcls.splice(i, 1);
+    }
+    for (let i = trees.length-1; i >= 0; i--) {
+      trees[i].y += 2;
+      if (trees[i].y > C.height + 60) trees.splice(i, 1, mkTree(-70));
+    }
+    drawDead();
+  }
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
